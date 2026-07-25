@@ -1,0 +1,60 @@
+import { NewsSource } from '../types/types';
+
+export const defaultSources: NewsSource[] = [
+  {
+    id: 'lenta',
+    name: 'Лента',
+    icon: '📰',
+    rssUrl: 'https://lenta.ru/rss',
+    category: 'general',
+    enabled: true,
+  },
+  {
+    id: 'rbc',
+    name: 'РБК',
+    icon: '📊',
+    rssUrl: 'https://www.rbc.ru/v20/flash/news/ultima.rss',
+    category: 'business',
+    enabled: true,
+  },
+  {
+    id: 'habr',
+    name: 'Хабр',
+    icon: '💻',
+    rssUrl: 'https://habr.com/ru/rss/articles/?fl=ru',
+    category: 'tech',
+    enabled: true,
+  },
+  {
+    id: 'ria',
+    name: 'РИА',
+    icon: '🌐',
+    rssUrl: 'https://ria.ru/export/rss2/index.xml',
+    category: 'general',
+    enabled: true,
+  },
+  {
+    id: 'sports',
+    name: 'Чемпионат',
+    icon: '⚽',
+    rssUrl: 'https://www.championat.com/rss/news',
+    category: 'sports',
+    enabled: true,
+  },
+  {
+    id: 'nplus',
+    name: 'N+1',
+    icon: '🔬',
+    rssUrl: 'https://nplus1.ru/rss',
+    category: 'science',
+    enabled: true,
+  },
+  {
+    id: 'kino',
+    name: 'Афиша',
+    icon: '🎬',
+    rssUrl: 'https://www.afisha.ru/rss/news.xml',
+    category: 'culture',
+    enabled: false,
+  },
+];
