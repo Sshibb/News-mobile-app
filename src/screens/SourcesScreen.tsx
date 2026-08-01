@@ -29,33 +29,37 @@ export default function SourcesScreen({ navigation }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#fff" />
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={8}>
+          <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.title}>Источники</Text>
-        <View style={{ width: 24 }} />
+        <Text style={styles.title}>ИСТОЧНИКИ</Text>
+        <View style={{ width: 22 }} />
       </View>
 
-      <Text style={styles.subtitle}>
-        Включено {enabledCount} из {sources.length}
-      </Text>
+      <View style={styles.subtitleRow}>
+        <Text style={styles.subtitle}>
+          ВКЛЮЧЕНО <Text style={styles.subtitleAccent}>{enabledCount}</Text> ИЗ {sources.length}
+        </Text>
+      </View>
 
       <FlatList
         data={sources}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <View style={styles.sourceCard}>
+          <View style={styles.sourceRow}>
+            <View style={[styles.statusDot, item.enabled && styles.statusDotActive]} />
             <Text style={styles.sourceIcon}>{item.icon}</Text>
             <View style={styles.sourceInfo}>
               <Text style={styles.sourceName}>{item.name}</Text>
-              <Text style={styles.sourceCategory}>{item.category}</Text>
+              <Text style={styles.sourceCategory}>{item.category.toUpperCase()}</Text>
             </View>
             <Switch
               value={item.enabled}
               onValueChange={() => toggleSource(item.id)}
-              trackColor={{ false: '#333', true: '#FF6B35' }}
-              thumbColor={item.enabled ? '#fff' : '#888'}
+              trackColor={{ false: '#232326', true: '#FF3B30' }}
+              thumbColor={item.enabled ? '#fff' : '#5A5C61'}
+              ios_backgroundColor="#232326"
             />
           </View>
         )}
@@ -65,27 +69,32 @@ export default function SourcesScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0D0D0D' },
+  container: { flex: 1, backgroundColor: '#0A0A0C' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 4,
+    paddingTop: 58,
+    paddingBottom: 10,
   },
-  title: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  subtitle: { color: '#888', fontSize: 14, marginHorizontal: 20, marginTop: 8, marginBottom: 4 },
-  sourceCard: {
+  title: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1.5 },
+  subtitleRow: { paddingHorizontal: 20, marginTop: 10, marginBottom: 8 },
+  subtitle: { color: '#5A5C61', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+  subtitleAccent: { color: '#FF3B30' },
+  listContent: { paddingTop: 8, paddingBottom: 24 },
+  sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#1C1C1F',
   },
-  sourceIcon: { fontSize: 32, marginRight: 14 },
+  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#2A2A2D', marginRight: 14 },
+  statusDotActive: { backgroundColor: '#FF3B30' },
+  sourceIcon: { fontSize: 26, marginRight: 14 },
   sourceInfo: { flex: 1 },
-  sourceName: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  sourceCategory: { color: '#888', fontSize: 13, marginTop: 2 },
+  sourceName: { color: '#F2F2F3', fontSize: 16, fontWeight: '700' },
+  sourceCategory: { color: '#5A5C61', fontSize: 11, fontWeight: '700', letterSpacing: 0.8, marginTop: 3 },
 });

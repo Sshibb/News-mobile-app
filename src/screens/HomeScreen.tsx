@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   Image,
+  Animated,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { fetchAllSources, formatDate } from '../api/news';
@@ -20,6 +21,23 @@ interface Props {
 }
 
 const categories: (NewsCategory | 'all')[] = ['all', 'general', 'tech', 'science', 'sports', 'culture', 'business'];
+
+function LiveDot() {
+  const pulse = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.3, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  return <Animated.View style={[styles.liveDot, { opacity: pulse }]} />;
+}
 
 export default function HomeScreen({ navigation }: Props) {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
@@ -53,8 +71,8 @@ export default function HomeScreen({ navigation }: Props) {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#FF6B35" />
-        <Text style={styles.loadingText}>Загрузка новостей...</Text>
+        <ActivityIndicator size="large" color="#FF3B30" />
+        <Text style={styles.loadingText}>ПОДКЛЮЧЕНИЕ К ЭФИРУ…</Text>
       </View>
     );
   }
@@ -62,17 +80,22 @@ export default function HomeScreen({ navigation }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Новости</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Sources')}>
-          <Ionicons name="settings-outline" size={26} color="#888" />
-        </TouchableOpacity>
+        <View style={styles.liveRow}>
+          <LiveDot />
+          <Text style={styles.liveLabel}>ЭФИР</Text>
+          <Text style={styles.liveCount}>{filtered.length} СЮЖЕТОВ</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Sources')} hitSlop={8} style={styles.settingsBtn}>
+            <Ionicons name="settings-outline" size={20} color="#5A5C61" />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.title}>НОВОСТИ</Text>
       </View>
 
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF6B35" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF3B30" />
         }
         ListHeaderComponent={
           <FlatList
@@ -84,108 +107,115 @@ export default function HomeScreen({ navigation }: Props) {
               const isActive = selectedCategory === item;
               return (
                 <TouchableOpacity
-                  style={[styles.chip, isActive && styles.chipActive]}
+                  style={[styles.tab, isActive && styles.tabActive]}
                   onPress={() => setSelectedCategory(item)}
+                  activeOpacity={0.7}
                 >
-                  <Text style={styles.chipEmoji}>
-                    {item === 'all' ? '🔥' : CATEGORY_ICONS[item as NewsCategory]}
-                  </Text>
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
-                    {item === 'all' ? 'Все' : CATEGORY_LABELS[item as NewsCategory]}
+                  <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
+                    {item === 'all' ? 'ВСЁ' : CATEGORY_LABELS[item as NewsCategory].toUpperCase()}
                   </Text>
                 </TouchableOpacity>
               );
             }}
-            contentContainerStyle={styles.chipContent}
+            contentContainerStyle={styles.tabRow}
           />
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="cloud-offline" size={48} color="#333" />
-            <Text style={styles.emptyText}>Нет новостей</Text>
-            <Text style={styles.emptySubtext}>Потяни вниз чтобы обновить</Text>
+            <Ionicons name="radio-outline" size={36} color="#3A3B3E" />
+            <Text style={styles.emptyText}>ЭФИР ПУСТ</Text>
+            <Text style={styles.emptySubtext}>потяни вниз, чтобы обновить сигнал</Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.articleCard}
-            onPress={() => navigation.navigate('ArticleDetail', { article: item })}
-            activeOpacity={0.7}
-          >
-            {item.imageUrl ? (
-              <Image source={{ uri: item.imageUrl }} style={styles.articleImage} />
-            ) : (
-              <View style={styles.articleImagePlaceholder}>
-                <Text style={styles.articlePlaceholderEmoji}>{item.sourceIcon}</Text>
+        renderItem={({ item, index }) => {
+          const isLast = index === filtered.length - 1;
+          return (
+            <TouchableOpacity
+              style={styles.wireRow}
+              onPress={() => navigation.navigate('ArticleDetail', { article: item })}
+              activeOpacity={0.7}
+            >
+              <View style={styles.rail}>
+                <View style={styles.railDot} />
+                {!isLast && <View style={styles.railLine} />}
               </View>
-            )}
-            <View style={styles.articleContent}>
-              <View style={styles.articleSource}>
-                <Text style={styles.sourceIcon}>{item.sourceIcon}</Text>
-                <Text style={styles.sourceName}>{item.source}</Text>
-                <Text style={styles.articleDate}>{formatDate(item.pubDate)}</Text>
+
+              <View style={styles.wireContent}>
+                <View style={styles.metaRow}>
+                  <Text style={styles.timestamp}>{formatDate(item.pubDate)}</Text>
+                  <View style={styles.sourceTag}>
+                    <Text style={styles.sourceTagText}>{item.sourceIcon} {item.source}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.bodyRow}>
+                  <View style={styles.textBlock}>
+                    <Text style={styles.headline} numberOfLines={3}>{item.title}</Text>
+                    <Text style={styles.description} numberOfLines={2}>{item.description}</Text>
+                  </View>
+
+                  {item.imageUrl ? (
+                    <Image source={{ uri: item.imageUrl }} style={styles.thumb} />
+                  ) : null}
+                </View>
               </View>
-              <Text style={styles.articleTitle} numberOfLines={2}>{item.title}</Text>
-              <Text style={styles.articleDescription} numberOfLines={2}>{item.description}</Text>
-            </View>
-          </TouchableOpacity>
-        )}
+            </TouchableOpacity>
+          );
+        }}
+        contentContainerStyle={styles.listContent}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0D0D0D' },
-  loadingContainer: { flex: 1, backgroundColor: '#0D0D0D', justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: '#888', fontSize: 16, marginTop: 12 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 4,
+  container: { flex: 1, backgroundColor: '#0A0A0C' },
+  loadingContainer: { flex: 1, backgroundColor: '#0A0A0C', justifyContent: 'center', alignItems: 'center' },
+  loadingText: { color: '#5A5C61', fontSize: 12, marginTop: 14, letterSpacing: 1.5, fontWeight: '700' },
+
+  // Header / masthead
+  header: { paddingHorizontal: 20, paddingTop: 58, paddingBottom: 14 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FF3B30' },
+  liveLabel: { color: '#FF3B30', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  liveCount: { color: '#4A4C50', fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginLeft: 6 },
+  settingsBtn: { marginLeft: 'auto' },
+  title: { color: '#FFFFFF', fontSize: 32, fontWeight: '900', letterSpacing: 0.5, marginTop: 6 },
+
+  // Category tabs — square broadcast buttons
+  tabRow: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, gap: 8 },
+  tab: {
+    borderWidth: 1,
+    borderColor: '#2A2A2D',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginHorizontal: 2,
   },
-  title: { fontSize: 34, fontWeight: '800', color: '#fff' },
-  chipContent: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1A1A1A',
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 4,
-  },
-  chipActive: { backgroundColor: '#FF6B35' },
-  chipEmoji: { fontSize: 14 },
-  chipText: { color: '#888', fontSize: 14, fontWeight: '500' },
-  chipTextActive: { color: '#fff' },
-  emptyState: { alignItems: 'center', paddingVertical: 80 },
-  emptyText: { color: '#666', fontSize: 18, marginTop: 12 },
-  emptySubtext: { color: '#444', fontSize: 14, marginTop: 4 },
-  articleCard: {
-    backgroundColor: '#1A1A1A',
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  articleImage: { width: '100%', height: 160, backgroundColor: '#252525' },
-  articleImagePlaceholder: {
-    width: '100%',
-    height: 100,
-    backgroundColor: '#252525',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  articlePlaceholderEmoji: { fontSize: 36 },
-  articleContent: { padding: 14 },
-  articleSource: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 6 },
-  sourceIcon: { fontSize: 16 },
-  sourceName: { color: '#FF6B35', fontSize: 13, fontWeight: '600' },
-  articleDate: { color: '#666', fontSize: 12, marginLeft: 'auto' },
-  articleTitle: { color: '#fff', fontSize: 17, fontWeight: '700', lineHeight: 22 },
-  articleDescription: { color: '#888', fontSize: 14, marginTop: 6, lineHeight: 18 },
+  tabActive: { backgroundColor: '#FF3B30', borderColor: '#FF3B30' },
+  tabText: { color: '#7A7C81', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  tabTextActive: { color: '#0A0A0C' },
+
+  listContent: { paddingBottom: 24, paddingTop: 6 },
+
+  emptyState: { alignItems: 'center', paddingVertical: 90 },
+  emptyText: { color: '#6A6C71', fontSize: 14, fontWeight: '800', letterSpacing: 1.5, marginTop: 14 },
+  emptySubtext: { color: '#3A3B3E', fontSize: 12, marginTop: 6 },
+
+  // Wire feed rows
+  wireRow: { flexDirection: 'row', paddingHorizontal: 20, paddingTop: 16 },
+  rail: { width: 24, alignItems: 'center' },
+  railDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FF3B30', marginTop: 4 },
+  railLine: { width: 1, flex: 1, backgroundColor: '#232326', marginTop: 6, marginBottom: -16 },
+  wireContent: { flex: 1, paddingBottom: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#1C1C1F' },
+
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  timestamp: { color: '#5A5C61', fontSize: 11, fontVariant: ['tabular-nums'], fontWeight: '600' },
+  sourceTag: { backgroundColor: '#141416', borderWidth: 1, borderColor: '#232326', paddingHorizontal: 6, paddingVertical: 2, marginLeft: 8 },
+  sourceTagText: { color: '#9A9CA1', fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },
+
+  bodyRow: { flexDirection: 'row', gap: 12 },
+  textBlock: { flex: 1 },
+  headline: { color: '#F2F2F3', fontSize: 16, fontWeight: '800', lineHeight: 21 },
+  description: { color: '#6A6C71', fontSize: 13, marginTop: 6, lineHeight: 17 },
+  thumb: { width: 64, height: 64, backgroundColor: '#141416' },
 });
