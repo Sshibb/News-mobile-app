@@ -6,6 +6,47 @@ const parser = new XMLParser({
   isArray: () => false,
 });
 
+const POLITICS_KEYWORDS = [
+  'путин',
+  'кремль',
+  'госдума',
+  'минобороны',
+  'спецоперац',
+  'сво',
+  'санкц',
+  'нато',
+  'украин',
+  'зеленск',
+  'киев',
+  'донбасс',
+  'выборы',
+  'депутат',
+  'парламент',
+  'политик',
+  'президент',
+  'кадыров',
+  'навальн',
+  'байден',
+  'трамп',
+  'госдеп',
+  'сенатор',
+  'мобилизац',
+  'шойгу',
+  'войн',
+];
+
+function isPoliticsArticle(article: NewsArticle): boolean {
+  const text = `${article.title} ${article.description}`.toLowerCase();
+  return POLITICS_KEYWORDS.some((keyword) => text.includes(keyword));
+}
+
+function resolveLink(base: string, link: string): string {
+  if (/^https?:\/\//i.test(link)) return link;
+  const origin = base.match(/^(https?:\/\/[^/]+)/)?.[1] || base;
+  if (link.startsWith('/')) return origin + link;
+  return link;
+}
+
 function extractCDATA(text: unknown): string {
   if (typeof text === 'string') {
     return text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim();
@@ -52,24 +93,28 @@ export async function fetchRSS(source: NewsSource): Promise<NewsArticle[]> {
     let items = channel.item || channel.entry || [];
     if (!Array.isArray(items)) items = [items];
 
-    return items.slice(0, 20).map((item: any, index: number) => {
-      const title = extractCDATA(item.title || '');
-      const description = extractDescription(item.description || item.summary || '');
-      const link = item.link?.href || item.link || item.guid || '';
-      const pubDate = item.pubDate || item.updated || item.published || '';
+    return items
+      .map((item: any, index: number) => {
+        const title = extractCDATA(item.title || '');
+        const description = extractDescription(item.description || item.summary || '');
+        const rawLink = item.link?.href || item.link || item.guid || '';
+        const link = typeof rawLink === 'string' ? rawLink : rawLink?.toString?.() || '';
+        const pubDate = item.pubDate || item.updated || item.published || '';
 
-      return {
-        id: `${source.id}_${index}_${Date.now()}`,
-        title,
-        description,
-        link: typeof link === 'string' ? link : link?.toString?.() || '',
-        pubDate: pubDate.toString(),
-        source: source.name,
-        sourceIcon: source.icon,
-        category: source.category,
-        imageUrl: extractImage(item),
-      };
-    }).filter((a: NewsArticle) => a.title);
+        return {
+          id: `${source.id}_${index}_${Date.now()}`,
+          title,
+          description,
+          link: resolveLink(source.rssUrl, link),
+          pubDate: pubDate.toString(),
+          source: source.name,
+          sourceIcon: source.icon,
+          category: source.category,
+          imageUrl: extractImage(item),
+        };
+      })
+      .filter((a: NewsArticle) => a.title && !isPoliticsArticle(a))
+      .slice(0, 20);
   } catch {
     return [];
   }
