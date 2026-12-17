@@ -1,16 +1,19 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
-  Image,
+  ActivityIndicator,
+  ScrollView,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 import { NewsArticle } from '../types/types';
 import { formatDate } from '../api/news';
+import { useAuth } from '../contexts/AuthContext';
+import { trackArticleRead } from '../api/sync';
+import { summarizeArticle } from '../api/gemini';
 import { Ionicons } from '@expo/vector-icons';
-import * as WebBrowser from 'expo-web-browser';
 
 interface Props {
   navigation: any;
@@ -19,118 +22,189 @@ interface Props {
 
 export default function ArticleDetailScreen({ navigation, route }: Props) {
   const article: NewsArticle = route.params.article;
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [summary, setSummary] = useState('');
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const webViewRef = useRef<WebView>(null);
 
-  const openLink = async () => {
-    if (article.link) {
-      await WebBrowser.openBrowserAsync(article.link);
+  useEffect(() => {
+    if (user) {
+      trackArticleRead(user.id, article.id, article.title, article.source, article.category);
     }
+  }, []);
+
+  const handleSummarize = async () => {
+    if (showSummary) { setShowSummary(false); return; }
+    setSummaryLoading(true);
+    setShowSummary(true);
+    const text = await summarizeArticle(article.title, article.description, article.source);
+    setSummary(text);
+    setSummaryLoading(false);
   };
 
   return (
-    <ScrollView style={styles.container}>
-      {article.imageUrl ? (
-        <Image source={{ uri: article.imageUrl }} style={styles.image} />
-      ) : (
-        <View style={styles.imagePlaceholder}>
-          <Text style={styles.imagePlaceholderEmoji}>{article.sourceIcon}</Text>
-        </View>
-      )}
-
-      <View style={styles.header}>
+    <View style={styles.container}>
+      <View style={styles.topBar}>
         <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.iconButton} onPress={openLink}>
-          <Ionicons name="open-outline" size={22} color="#fff" />
+        <Text style={styles.topBarTitle} numberOfLines={1}>{article.source}</Text>
+        <TouchableOpacity
+          style={[styles.iconButton, showSummary && styles.iconButtonActive]}
+          onPress={handleSummarize}
+        >
+          <Ionicons name={showSummary ? 'bulb' : 'bulb-outline'} size={20} color={showSummary ? '#0A0A0C' : '#FF3B30'} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.iconButton} onPress={() => webViewRef.current?.reload()}>
+          <Ionicons name="refresh-outline" size={22} color="#fff" />
         </TouchableOpacity>
       </View>
 
-      <View style={styles.content}>
-        <View style={styles.metaRow}>
-          <Text style={styles.timestamp}>{formatDate(article.pubDate)}</Text>
-          <View style={styles.sourceTag}>
-            <Text style={styles.sourceTagText}>{article.sourceIcon} {article.source}</Text>
-          </View>
+      {showSummary && (
+        <View style={styles.summaryContainer}>
+          <ScrollView style={styles.summaryScroll}>
+            <View style={styles.summaryHeader}>
+              <Ionicons name="bulb" size={14} color="#FF3B30" />
+              <Text style={styles.summaryLabel}>AI СУММАРИЗАЦИЯ</Text>
+            </View>
+            {summaryLoading ? (
+              <ActivityIndicator size="small" color="#FF3B30" style={{ marginVertical: 16 }} />
+            ) : (
+              <Text style={styles.summaryText}>{summary}</Text>
+            )}
+          </ScrollView>
         </View>
+      )}
 
-        <Text style={styles.title}>{article.title}</Text>
-
-        {article.description && (
-          <Text style={styles.description}>{article.description}</Text>
+      <View style={styles.contentArea}>
+        {loading && (
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="large" color="#FF3B30" />
+            <Text style={styles.loadingText}>ЗАГРУЗКА…</Text>
+          </View>
         )}
 
-        <TouchableOpacity style={styles.readButton} onPress={openLink} activeOpacity={0.8}>
-          <Ionicons name="open-outline" size={18} color="#0A0A0C" />
-          <Text style={styles.readButtonText}>ЧИТАТЬ ПОЛНОСТЬЮ</Text>
-        </TouchableOpacity>
-
-        <View style={styles.infoCard}>
-          <View style={styles.infoRail} />
-          <Ionicons name="information-circle-outline" size={18} color="#5A5C61" style={styles.infoIcon} />
-          <Text style={styles.infoText}>
-            Источник: {article.source}. Нажмите кнопку выше, чтобы перейти к оригиналу.
-          </Text>
-        </View>
+        {error ? (
+          <View style={styles.errorContainer}>
+            <Ionicons name="cloud-offline-outline" size={40} color="#3A3B3E" />
+            <Text style={styles.errorTitle}>НЕ УДАЛОСЬ ЗАГРУЗИТЬ</Text>
+            <Text style={styles.errorText}>{article.title}</Text>
+            <View style={styles.errorMeta}>
+              <Text style={styles.errorTimestamp}>{formatDate(article.pubDate)}</Text>
+              <Text style={styles.errorSource}>{article.sourceIcon} {article.source}</Text>
+            </View>
+            {article.description ? (
+              <Text style={styles.errorDescription}>{article.description}</Text>
+            ) : null}
+          </View>
+        ) : (
+          <WebView
+            ref={webViewRef}
+            source={{ uri: article.link }}
+            style={{ flex: 1 }}
+            onLoadStart={() => { setLoading(true); setError(false); }}
+            onLoadEnd={() => setLoading(false)}
+            onError={() => { setLoading(false); setError(true); }}
+            onHttpError={() => { setLoading(false); setError(true); }}
+            startInLoadingState={false}
+            sharedCookiesEnabled
+            javaScriptEnabled
+          />
+        )}
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0A0C' },
-  image: { width: '100%', height: 250, backgroundColor: '#141416' },
-  imagePlaceholder: {
-    width: '100%',
-    height: 200,
-    backgroundColor: '#141416',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  imagePlaceholderEmoji: { fontSize: 48 },
-  header: {
+  contentArea: { flex: 1 },
+
+  topBar: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 56,
-    paddingBottom: 8,
-    ...StyleSheet.absoluteFill,
-    height: 100,
+    paddingBottom: 10,
+    backgroundColor: '#0A0A0C',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#1C1C1F',
+    zIndex: 10,
   },
+  topBarTitle: { color: '#7A7C81', fontSize: 13, fontWeight: '700', flex: 1, textAlign: 'center' },
   iconButton: {
-    backgroundColor: 'rgba(10,10,12,0.7)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    padding: 8,
-  },
-  content: { padding: 20 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  timestamp: { color: '#5A5C61', fontSize: 12, fontVariant: ['tabular-nums'], fontWeight: '600' },
-  sourceTag: { backgroundColor: '#141416', borderWidth: 1, borderColor: '#232326', paddingHorizontal: 8, paddingVertical: 3, marginLeft: 10 },
-  sourceTagText: { color: '#9A9CA1', fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
-  title: { color: '#F2F2F3', fontSize: 25, fontWeight: '800', lineHeight: 31 },
-  description: { color: '#8A8D93', fontSize: 16, marginTop: 16, lineHeight: 24 },
-  readButton: {
-    flexDirection: 'row',
-    backgroundColor: '#FF3B30',
-    padding: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 28,
-  },
-  readButtonText: { color: '#0A0A0C', fontSize: 14, fontWeight: '800', letterSpacing: 0.8 },
-  infoCard: {
-    flexDirection: 'row',
     backgroundColor: '#141416',
     borderWidth: 1,
     borderColor: '#232326',
-    padding: 14,
-    marginTop: 20,
-    gap: 10,
-    alignItems: 'flex-start',
-    overflow: 'hidden',
+    padding: 8,
+    marginHorizontal: 2,
   },
-  infoRail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: '#FF3B30' },
-  infoIcon: { marginLeft: 4 },
-  infoText: { color: '#7A7C81', fontSize: 13, flex: 1, lineHeight: 18 },
+  iconButtonActive: {
+    backgroundColor: '#FF3B30',
+    borderColor: '#FF3B30',
+  },
+
+  summaryContainer: {
+    backgroundColor: '#0D1117',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#1C1C1F',
+    maxHeight: 200,
+  },
+  summaryScroll: { padding: 16 },
+  summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  summaryLabel: { color: '#FF3B30', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  summaryText: { color: '#C9CDD3', fontSize: 14, lineHeight: 21 },
+
+  loadingOverlay: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#0A0A0C',
+  },
+  loadingText: { color: '#5A5C61', fontSize: 11, marginTop: 12, letterSpacing: 1.5, fontWeight: '700' },
+
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 30,
+  },
+  errorTitle: {
+    color: '#6A6C71',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+    marginTop: 16,
+  },
+  errorText: {
+    color: '#F2F2F3',
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 12,
+    lineHeight: 24,
+  },
+  errorMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  errorTimestamp: { color: '#5A5C61', fontSize: 12, fontWeight: '600' },
+  errorSource: { color: '#9A9CA1', fontSize: 12, fontWeight: '700' },
+  errorDescription: {
+    color: '#7A7C81',
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 16,
+  },
 });

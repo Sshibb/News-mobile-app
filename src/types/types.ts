@@ -1,4 +1,4 @@
-export type NewsCategory = 'general' | 'tech' | 'science' | 'sports' | 'culture' | 'business';
+export type NewsCategory = 'tech' | 'science' | 'sports' | 'culture' | 'business';
 
 export interface NewsArticle {
   id: string;
@@ -22,7 +22,6 @@ export interface NewsSource {
 }
 
 export const CATEGORY_LABELS: Record<NewsCategory, string> = {
-  general: 'Главное',
   tech: 'Технологии',
   science: 'Наука',
   sports: 'Спорт',
@@ -31,7 +30,6 @@ export const CATEGORY_LABELS: Record<NewsCategory, string> = {
 };
 
 export const CATEGORY_ICONS: Record<NewsCategory, string> = {
-  general: '📰',
   tech: '💻',
   science: '🔬',
   sports: '⚽',

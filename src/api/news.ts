@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { NewsArticle, NewsSource } from '../types/types';
+import { saveArticlesToCache, loadArticlesFromCache } from './cache';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -120,7 +121,12 @@ export async function fetchRSS(source: NewsSource): Promise<NewsArticle[]> {
   }
 }
 
-export async function fetchAllSources(sources: NewsSource[]): Promise<NewsArticle[]> {
+export interface FetchResult {
+  articles: NewsArticle[];
+  fromCache: boolean;
+}
+
+export async function fetchAllSources(sources: NewsSource[]): Promise<FetchResult> {
   const enabled = sources.filter((s) => s.enabled);
   const results = await Promise.allSettled(enabled.map(fetchRSS));
 
@@ -128,10 +134,29 @@ export async function fetchAllSources(sources: NewsSource[]): Promise<NewsArticl
     .filter((r): r is PromiseFulfilledResult<NewsArticle[]> => r.status === 'fulfilled')
     .flatMap((r) => r.value);
 
-  return articles.sort((a, b) => {
+  const sorted = articles.sort((a, b) => {
     const dateA = new Date(a.pubDate).getTime() || 0;
     const dateB = new Date(b.pubDate).getTime() || 0;
     return dateB - dateA;
+  });
+
+  if (sorted.length > 0) {
+    await saveArticlesToCache(sorted);
+    return { articles: sorted, fromCache: false };
+  }
+
+  const cached = await loadArticlesFromCache();
+  if (cached && cached.length > 0) return { articles: cached, fromCache: true };
+
+  return { articles: sorted, fromCache: false };
+}
+
+export function searchArticles(articles: NewsArticle[], query: string): NewsArticle[] {
+  if (!query.trim()) return articles;
+  const lower = query.toLowerCase().trim();
+  return articles.filter((a) => {
+    const text = `${a.title} ${a.description} ${a.source}`.toLowerCase();
+    return text.includes(lower);
   });
 }
 

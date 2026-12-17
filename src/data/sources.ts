@@ -2,14 +2,6 @@ import { NewsSource } from '../types/types';
 
 export const defaultSources: NewsSource[] = [
   {
-    id: 'lenta',
-    name: 'Лента',
-    icon: '📰',
-    rssUrl: 'https://lenta.ru/rss',
-    category: 'general',
-    enabled: true,
-  },
-  {
     id: 'vedomosti',
     name: 'Ведомости',
     icon: '📊',
@@ -39,14 +31,6 @@ export const defaultSources: NewsSource[] = [
     icon: '🖥️',
     rssUrl: 'https://3dnews.ru/news/rss/',
     category: 'tech',
-    enabled: true,
-  },
-  {
-    id: 'ria',
-    name: 'РИА',
-    icon: '🌐',
-    rssUrl: 'https://ria.ru/export/rss2/index.xml',
-    category: 'general',
     enabled: true,
   },
   {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,19 +9,55 @@ import {
 } from 'react-native';
 import { defaultSources } from '../data/sources';
 import { NewsSource } from '../types/types';
+import { useAuth } from '../contexts/AuthContext';
+import { syncSourcesToCloud, loadSourcesFromCloud } from '../api/sync';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface Props {
   navigation: any;
 }
 
-export default function SourcesScreen({ navigation }: Props) {
-  const [sources, setSources] = useState<NewsSource[]>(defaultSources);
+const STORAGE_KEY = 'enabled_sources';
 
-  const toggleSource = (id: string) => {
-    setSources((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
-    );
+export default function SourcesScreen({ navigation }: Props) {
+  const { user } = useAuth();
+  const [sources, setSources] = useState<NewsSource[]>(defaultSources);
+  const [synced, setSynced] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      if (user) {
+        const cloud = await loadSourcesFromCloud(user.id);
+        if (cloud) {
+          setSources((prev) => prev.map((s) => ({ ...s, enabled: cloud[s.id] ?? s.enabled })));
+          setSynced(true);
+        }
+      } else {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const map: Record<string, boolean> = JSON.parse(raw);
+          setSources((prev) => prev.map((s) => ({ ...s, enabled: map[s.id] ?? s.enabled })));
+        }
+      }
+    })();
+  }, [user]);
+
+  const toggleSource = async (id: string) => {
+    setSources((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
+
+      if (user) {
+        const toggled = next.find((s) => s.id === id);
+        if (toggled) syncSourcesToCloud(user.id, [{ id, enabled: toggled.enabled }]);
+      } else {
+        const map: Record<string, boolean> = {};
+        next.forEach((s) => (map[s.id] = s.enabled));
+        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+      }
+
+      return next;
+    });
   };
 
   const enabledCount = sources.filter((s) => s.enabled).length;
@@ -40,6 +76,12 @@ export default function SourcesScreen({ navigation }: Props) {
         <Text style={styles.subtitle}>
           ВКЛЮЧЕНО <Text style={styles.subtitleAccent}>{enabledCount}</Text> ИЗ {sources.length}
         </Text>
+        {user && synced && (
+          <View style={styles.syncBadge}>
+            <Ionicons name="cloud-done-outline" size={11} color="#4CAF50" />
+            <Text style={styles.syncText}>СИНХР.</Text>
+          </View>
+        )}
       </View>
 
       <FlatList
@@ -79,9 +121,18 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   title: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1.5 },
-  subtitleRow: { paddingHorizontal: 20, marginTop: 10, marginBottom: 8 },
+  subtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 8,
+  },
   subtitle: { color: '#5A5C61', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   subtitleAccent: { color: '#FF3B30' },
+  syncBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  syncText: { color: '#4CAF50', fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
   listContent: { paddingTop: 8, paddingBottom: 24 },
   sourceRow: {
     flexDirection: 'row',

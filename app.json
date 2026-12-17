@@ -10,7 +10,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.newsapp",
+      "package": "com.shibdev.newsapp",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -25,12 +25,8 @@
     },
     "plugins": [
       "expo-web-browser",
-      "expo-font"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "a323320b-7d9b-43b7-ad14-d85b2cd25fb8"
-      }
-    }
+      "expo-font",
+      "expo-secure-store"
+    ]
   }
 }

@@ -9,9 +9,10 @@ import {
   ActivityIndicator,
   Image,
   Animated,
+  TextInput,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { fetchAllSources, formatDate } from '../api/news';
+import { fetchAllSources, formatDate, searchArticles } from '../api/news';
 import { defaultSources } from '../data/sources';
 import { NewsArticle, NewsCategory, CATEGORY_LABELS, CATEGORY_ICONS } from '../types/types';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,7 +21,7 @@ interface Props {
   navigation: any;
 }
 
-const categories: (NewsCategory | 'all')[] = ['all', 'general', 'tech', 'science', 'sports', 'culture', 'business'];
+const categories: (NewsCategory | 'all')[] = ['all', 'tech', 'science', 'sports', 'culture', 'business'];
 
 function LiveDot() {
   const pulse = useRef(new Animated.Value(1)).current;
@@ -44,11 +45,16 @@ export default function HomeScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<NewsCategory | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isOffline, setIsOffline] = useState(false);
+  const [fromCache, setFromCache] = useState(false);
 
   const loadNews = async (showLoader = true) => {
     if (showLoader) setLoading(true);
-    const data = await fetchAllSources(defaultSources);
-    setArticles(data);
+    const result = await fetchAllSources(defaultSources);
+    setArticles(result.articles);
+    setFromCache(result.fromCache);
+    setIsOffline(result.fromCache || result.articles.length === 0);
     setLoading(false);
   };
 
@@ -64,9 +70,11 @@ export default function HomeScreen({ navigation }: Props) {
     setRefreshing(false);
   };
 
-  const filtered = selectedCategory === 'all'
+  const byCategory = selectedCategory === 'all'
     ? articles
     : articles.filter((a) => a.category === selectedCategory);
+
+  const filtered = searchArticles(byCategory, searchQuery);
 
   if (loading) {
     return (
@@ -84,11 +92,38 @@ export default function HomeScreen({ navigation }: Props) {
           <LiveDot />
           <Text style={styles.liveLabel}>ЭФИР</Text>
           <Text style={styles.liveCount}>{filtered.length} СЮЖЕТОВ</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Profile')} hitSlop={8} style={styles.profileBtn}>
+            <Ionicons name="person-circle-outline" size={22} color="#5A5C61" />
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => navigation.navigate('Sources')} hitSlop={8} style={styles.settingsBtn}>
             <Ionicons name="settings-outline" size={20} color="#5A5C61" />
           </TouchableOpacity>
         </View>
         <Text style={styles.title}>НОВОСТИ</Text>
+      </View>
+
+      {isOffline && fromCache && (
+        <View style={styles.offlineBanner}>
+          <Ionicons name="cloud-offline-outline" size={14} color="#FF9500" />
+          <Text style={styles.offlineText}>ОФФЛАЙН • показан кэш</Text>
+        </View>
+      )}
+
+      <View style={styles.searchContainer}>
+        <Ionicons name="search-outline" size={16} color="#5A5C61" style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="ПОИСК…"
+          placeholderTextColor="#3A3B3E"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8} style={styles.searchClear}>
+            <Ionicons name="close-circle" size={16} color="#5A5C61" />
+          </TouchableOpacity>
+        )}
       </View>
 
       <FlatList
@@ -179,8 +214,47 @@ const styles = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FF3B30' },
   liveLabel: { color: '#FF3B30', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
   liveCount: { color: '#4A4C50', fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginLeft: 6 },
-  settingsBtn: { marginLeft: 'auto' },
+  settingsBtn: { marginLeft: 6 },
+  profileBtn: { marginLeft: 'auto' },
   title: { color: '#FFFFFF', fontSize: 32, fontWeight: '900', letterSpacing: 0.5, marginTop: 6 },
+
+  // Offline banner
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 20,
+    marginTop: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: '#1C1508',
+    borderWidth: 1,
+    borderColor: '#3D2E08',
+  },
+  offlineText: { color: '#FF9500', fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+
+  // Search bar
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginTop: 12,
+    backgroundColor: '#141416',
+    borderWidth: 1,
+    borderColor: '#232326',
+    paddingHorizontal: 10,
+    height: 36,
+  },
+  searchIcon: { marginRight: 8 },
+  searchInput: {
+    flex: 1,
+    color: '#F2F2F3',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    paddingVertical: 0,
+  },
+  searchClear: { marginLeft: 6 },
 
   // Category tabs — square broadcast buttons
   tabRow: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, gap: 8 },
